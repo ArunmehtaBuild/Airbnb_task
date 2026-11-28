@@ -26,6 +26,7 @@ const dotenv = require('dotenv');
 const path = require('path');
 const connectDB = require('./config/db');
 const propertyRoutes = require('./routes/propertyRoutes');
+const bookingRoutes = require('./routes/bookingRoutes');
 const errorHandler = require('./middleware/errorHandler');
 
 // Load environment variables from .env file
@@ -46,8 +47,9 @@ app.use(express.json());
 
 // --- Routes ---
 
-// All property-related routes are prefixed with /api
+// All property and booking routes are prefixed with /api
 app.use('/api', propertyRoutes);
+app.use('/api', bookingRoutes);
 
 // --- Error Handling ---
 
