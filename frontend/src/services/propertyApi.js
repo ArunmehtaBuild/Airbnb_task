@@ -202,3 +202,36 @@ export async function searchProperties(query) {
 
   return { properties: [], destinations: matchedDestinations };
 }
+
+export async function createBooking(bookingData) {
+  try {
+    const response = await fetch(`${API_BASE}/bookings`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(bookingData),
+    });
+    const data = await parseResponse(response);
+    if (!response.ok || !data?.success) {
+      throw new Error(data?.message || 'Failed to confirm reservation.');
+    }
+    return data;
+  } catch (err) {
+    console.error('Reservation API error:', err);
+    throw err;
+  }
+}
+
+export async function fetchBookings() {
+  try {
+    const response = await fetch(`${API_BASE}/bookings`);
+    const data = await parseResponse(response);
+    if (response.ok && data?.data) {
+      return data.data;
+    }
+  } catch (err) {
+    console.warn('Fetch bookings offline:', err.message);
+  }
+  return [];
+}
