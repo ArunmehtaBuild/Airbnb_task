@@ -301,6 +301,7 @@ export default function App() {
 
             {/* Booking Card & Report Link */}
             <BookingCard
+              property={property}
               price={computedPrice}
               originalPrice={computedOriginalPrice}
               priceNights={nights}
