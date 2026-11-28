@@ -31,7 +31,10 @@ import {
   X,
   Minus,
   Plus,
+  CheckCircle2,
+  Loader2,
 } from 'lucide-react';
+import { createBooking } from '../services/propertyApi';
 
 const BOOKED_DATES = new Set([
   '2026-12-26',
@@ -96,6 +99,7 @@ function getMonthCalendar(year, month) {
 }
 
 export default function BookingCard({
+  property,
   price = 17742,
   originalPrice = 22210,
   priceNights = 2,
@@ -103,6 +107,11 @@ export default function BookingCard({
   checkOut = '2026-12-06',
   onDatesChange,
 }) {
+  // Booking creation & confirmation states
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmedBooking, setConfirmedBooking] = useState(null);
+  const [bookingError, setBookingError] = useState('');
+
   // Popover & Dropdown states
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [activeDateInput, setActiveDateInput] = useState('checkIn'); // 'checkIn' | 'checkOut'
@@ -228,6 +237,47 @@ export default function BookingCard({
   }
 
   const hasDates = Boolean(checkIn && checkOut);
+
+  // Reserve button action: creates Booking in MongoDB Atlas
+  const handleReserve = async () => {
+    if (!checkIn || !checkOut) {
+      setActiveDateInput('checkIn');
+      setIsDatePickerOpen(true);
+      return;
+    }
+
+    setIsSubmitting(true);
+    setBookingError('');
+
+    const bookingPayload = {
+      propertyId: property?._id,
+      propertyTitle: property?.title || '2 BHK Tranquil Bluetique Apartment, Candolim',
+      propertySlug: property?.slug || '2-bhk-tranquil-bluetique-apartment-candolim',
+      checkIn,
+      checkOut,
+      nights: priceNights || nights || 2,
+      guests: {
+        adults,
+        children,
+        infants,
+        total: totalGuests,
+      },
+      totalPrice: price,
+      guestName: 'Arun Mehta',
+      guestEmail: 'arun.mehta@example.com',
+    };
+
+    try {
+      const res = await createBooking(bookingPayload);
+      if (res?.data) {
+        setConfirmedBooking(res.data);
+      }
+    } catch (err) {
+      setBookingError(err.message || 'Failed to complete reservation. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   // Month renderer for popover
   const renderPopoverMonth = (monthData, isFirst) => (
@@ -579,9 +629,39 @@ export default function BookingCard({
           )}
         </div>
 
+        {/* Error message banner if any */}
+        {bookingError && (
+          <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center justify-between">
+            <span>{bookingError}</span>
+            <button
+              onClick={() => setBookingError('')}
+              className="text-red-500 hover:text-red-700 ml-2"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
         {/* Reserve Button */}
-        <button className="w-full bg-[#E00B41] hover:bg-[#D70466] text-white font-semibold py-3.5 rounded-xl text-base transition-colors cursor-pointer mb-3 shadow-xs">
-          {hasDates ? 'Reserve' : 'Check availability'}
+        <button
+          onClick={handleReserve}
+          disabled={isSubmitting}
+          className={`w-full text-white font-semibold py-3.5 rounded-xl text-base transition-all cursor-pointer mb-3 shadow-xs flex items-center justify-center gap-2 ${
+            isSubmitting
+              ? 'bg-[#E00B41]/80 cursor-wait'
+              : 'bg-[#E00B41] hover:bg-[#D70466] active:scale-[0.99]'
+          }`}
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 size={18} className="animate-spin" />
+              <span>Saving reservation...</span>
+            </>
+          ) : hasDates ? (
+            'Reserve'
+          ) : (
+            'Check availability'
+          )}
         </button>
 
         <p className="text-center text-[14px] font-normal text-[#222222]">
@@ -741,6 +821,125 @@ export default function BookingCard({
               <div className="flex justify-between items-center py-1">
                 <span>Switch month</span>
                 <kbd className="px-2 py-1 bg-gray-100 rounded border border-gray-200 text-xs font-mono">PgUp / PgDn</kbd>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ======================================================== */}
+      {/* 3. RESERVATION CONFIRMATION MODAL (Saved to MongoDB Atlas) */}
+      {/* ======================================================== */}
+      {confirmedBooking && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn"
+          onClick={() => setConfirmedBooking(null)}
+        >
+          <div
+            className="bg-white rounded-3xl w-full max-w-[540px] overflow-hidden shadow-2xl relative animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="p-6 border-b border-[#EBEBEB] flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#E8F8EE] flex items-center justify-center text-[#008A05] shrink-0">
+                  <CheckCircle2 size={24} strokeWidth={2.5} />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-[#222222]">
+                    Reservation Confirmed!
+                  </h3>
+                  <p className="text-xs text-[#008A05] font-semibold flex items-center gap-1.5 mt-0.5">
+                    <span className="w-2 h-2 rounded-full bg-[#008A05] inline-block animate-pulse" />
+                    Saved to MongoDB Atlas · Collection: <span className="font-mono underline">bookings</span>
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setConfirmedBooking(null)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-[#717171] hover:text-black cursor-pointer transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-4">
+              {/* Property details */}
+              <div className="bg-[#F7F7F7] rounded-2xl p-4">
+                <p className="text-[11px] uppercase font-bold text-[#717171] tracking-wider mb-1">
+                  Reserved Property
+                </p>
+                <p className="text-base font-semibold text-[#222222]">
+                  {confirmedBooking.propertyTitle}
+                </p>
+                <p className="text-xs text-[#717171] mt-1">
+                  Database Reference ID:{' '}
+                  <span className="font-mono text-[#222222] font-semibold">
+                    {confirmedBooking._id}
+                  </span>
+                </p>
+              </div>
+
+              {/* Booking Details Grid */}
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="border border-[#EBEBEB] rounded-xl p-3">
+                  <p className="text-xs font-bold text-[#717171] uppercase">Check-in</p>
+                  <p className="text-sm font-semibold text-[#222222] mt-0.5">
+                    {formatDisplayDate(confirmedBooking.checkIn)}
+                  </p>
+                  <p className="text-[11px] text-[#717171]">From 3:00 PM</p>
+                </div>
+
+                <div className="border border-[#EBEBEB] rounded-xl p-3">
+                  <p className="text-xs font-bold text-[#717171] uppercase">Checkout</p>
+                  <p className="text-sm font-semibold text-[#222222] mt-0.5">
+                    {formatDisplayDate(confirmedBooking.checkOut)}
+                  </p>
+                  <p className="text-[11px] text-[#717171]">Until 11:00 AM</p>
+                </div>
+              </div>
+
+              {/* Duration & Guests Summary */}
+              <div className="border border-[#EBEBEB] rounded-xl p-4 divide-y divide-[#F0F0F0] text-sm">
+                <div className="flex justify-between py-2">
+                  <span className="text-[#717171]">Stay Duration</span>
+                  <span className="font-semibold text-[#222222]">
+                    {confirmedBooking.nights} {confirmedBooking.nights === 1 ? 'night' : 'nights'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-2">
+                  <span className="text-[#717171]">Guests</span>
+                  <span className="font-semibold text-[#222222]">
+                    {confirmedBooking.guests?.total || 1} guest
+                    {(confirmedBooking.guests?.total || 1) > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <div className="flex justify-between py-2">
+                  <span className="text-[#717171]">Reservation Status</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[#E8F8EE] text-[#008A05]">
+                    Confirmed
+                  </span>
+                </div>
+                <div className="flex justify-between pt-3 text-base">
+                  <span className="font-bold text-[#222222]">Total Paid</span>
+                  <span className="font-bold text-[#222222]">
+                    ₹{confirmedBooking.totalPrice?.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  onClick={() => setConfirmedBooking(null)}
+                  className="flex-1 bg-[#222222] hover:bg-black text-white font-semibold py-3 rounded-xl text-sm transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
               </div>
             </div>
           </div>
